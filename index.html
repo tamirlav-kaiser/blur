@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="he"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>טשטוש וחידוד</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>html,body{margin:0;height:100%;overflow:hidden}</style></head><body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen editor — top bar, photo stage that fills the rest, bottom control sheet. Single dark look (photo editing). */
+:root{
+  --bg:#000; --stage:#000; --panel:#000; --line:#333;
+  --fg:#fff; --muted:#999; --accent:#fff; --accent-ink:#000; --danger:#fff;
+  --btn:#141414; --btn-active:#262626; --chips:#141414;
+  --font:"Rubik",system-ui,"Segoe UI",Arial,sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:6px;padding-block:5px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+header h1{font-size:15px;font-weight:600;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .sub{color:var(--muted);font-weight:400;font-size:12px;margin-inline-start:6px}
+#stage{flex:1;min-height:0;position:relative;background:var(--stage)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#sheet{background:var(--panel);border-top:1px solid var(--line);padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tools{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+button,.btn{font:inherit;color:var(--fg);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:5px 4px;min-height:40px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.1;touch-action:manipulation}
+button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button:active{background:var(--btn-active)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.on{border-color:var(--accent);color:var(--accent)}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.4}
+.chips{display:flex;gap:4px;background:var(--chips);border-radius:10px;padding:3px}
+.chips button{min-height:32px;padding:4px 6px;border:none;background:transparent;flex-direction:row}
+.chips button.on{background:var(--accent);color:var(--accent-ink)}
+.slider{display:grid;grid-template-columns:auto 1fr 2.2em;align-items:center;gap:6px;flex:1 1 120px;min-width:0}
+.slider label{color:var(--muted);font-size:12px;white-space:nowrap}
+.slider output{font-variant-numeric:tabular-nums;text-align:center;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.small{min-height:32px;padding:5px 8px;flex-direction:row;font-size:12px}
+#selPanel{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.small.icon{padding:4px;width:30px}
+#selPanel{gap:4px}
+#strengthBox{flex:1 1 60px;grid-template-columns:1fr 2em}
+#strengthBox label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hint{color:var(--muted);font-size:12px}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:90%}
+#toast.show{opacity:1}
+#toast{white-space:normal;text-align:center}
+#status{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:6px 12px;border-radius:14px;font-size:12px;pointer-events:none}
+#busy{position:absolute;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;font-size:15px}
+#result{position:fixed;inset:0;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:20;text-align:center}
+#result img{max-height:70%;max-width:100%;object-fit:contain;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default}
+#result p{margin:0;max-width:34em;line-height:1.5}
+#fileIn{display:none}
+#review{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.revbar{display:flex;align-items:center;gap:6px;padding-block:8px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+#grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));align-content:start}
+.tile{position:relative;padding:0;aspect-ratio:1;overflow:hidden;min-height:0;max-width:100%}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .tag{position:absolute;bottom:4px;right:4px;left:4px;background:#000c;color:#fff;font-size:11px;border-radius:6px;padding:2px 4px;text-align:center}
+.tile .tag:empty{display:none}
+.tile .tag.warn{background:#fff;color:#000}
+.revhint{margin:0;padding:6px 12px 10px;text-align:center}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+
+<div id="app" dir="rtl">
+  <header>
+    <h1>טשטוש וחידוד<span class="sub" id="imgName">תמונה לדוגמה</span></h1>
+    <button class="small" id="btnMulti" title="בחר כמה תמונות">כמה</button>
+    <button class="small" id="btnAuto" title="זיהוי אוטומטי">אוטו</button>
+    <button class="small" id="btnList" hidden>רשימה</button>
+    <button class="small" id="btnOutline" title="הצג/הסתר נקודות שליטה">נקודות</button>
+    <button class="small" id="btnFit" title="התאם למסך">התאם</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast"></div>
+    <div id="status" hidden></div>
+    <div id="busy" hidden>מעבד…</div>
+  </div>
+  <div id="sheet">
+    <div id="selPanel" hidden>
+      <div class="chips" role="group" aria-label="סוג צנזור">
+        <button data-mode="blur">טשטוש</button>
+        <button data-mode="pixel">פיקסלים</button>
+        <button data-mode="black">שחור</button>
+        <button data-mode="sharp">חידוד</button>
+      </div>
+      <div class="slider" id="strengthBox"><label for="strength">עוצמה</label><input type="range" id="strength" min="0" max="100" step="1"><output id="strengthOut"></output></div>
+      <div class="row" id="polyBox"><button class="small" id="btnAddPt" aria-label="הוסף נקודה">+ נק'</button><button class="small" id="btnDelPt" aria-label="מחק נקודה">− נק'</button></div>
+      <button class="small icon" id="btnDup" aria-label="שכפל" title="שכפל"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg></button>
+      <button class="small icon danger" id="btnDel" aria-label="מחק" title="מחק"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg></button>
+    </div>
+    <div class="tools">
+      <button id="btnOpen"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>תמונה</button>
+      <button id="btnRect"><svg viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" transform="rotate(-15 12 12)"/></svg>מלבן</button>
+      <button id="btnEll"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="5.5" transform="rotate(-15 12 12)"/></svg>אליפסה</button>
+      <button id="btnTri"><svg viewBox="0 0 24 24"><path d="M12 4l8 15H4z"/></svg>משולש</button>
+      <button id="btnUndo"><svg viewBox="0 0 24 24"><path d="M9 7H15a5 5 0 010 10H8"/><path d="M12 4L9 7l3 3"/></svg>בטל</button>
+      <button id="btnCmp"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 3v18"/></svg>מקור</button>
+      <button id="btnSave" class="primary"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>שמור</button>
+    </div>
+  </div>
+  <input type="file" id="fileIn" accept="image/*">
+  <input type="file" id="fileMulti" accept="image/*" multiple hidden>
+</div>
+<div id="review" hidden dir="rtl">
+  <div class="revbar">
+    <strong id="revTitle"></strong>
+    <span style="flex:1"></span>
+    <button class="small" id="btnRevClose">לעורך</button>
+    <button class="small primary" id="btnSaveAll">שמור הכל</button>
+  </div>
+  <div id="grid"></div>
+  <p class="hint revhint">נגיעה בתמונה פותחת אותה לתיקון. התיקונים שלך מלמדים את הסגנון לתמונות הבאות.</p>
+</div>
+<div id="result" hidden dir="rtl">
+  <img id="resultImg" alt="התמונה הערוכה">
+  <p id="resultMsg">לחיצה ארוכה על התמונה ← "הורד תמונה" / "שמור תמונה".</p>
+  <button class="small" id="btnCloseResult">סגור</button>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+const MAXP = 2048;               // preview long side
+const MODES = {blur:1,pixel:1,black:1};
+
+const mk = (w,h) => { const c=document.createElement("canvas"); c.width=Math.max(1,w|0); c.height=Math.max(1,h|0); return c; };
+const hasFilter = (() => { try { const t=mk(1,1).getContext("2d"); t.filter="blur(1px)"; return t.filter==="blur(1px)"; } catch(e){ return false; } })();
+
+// ---------- state ----------
+let src=null, W=0, H=0, fileBase="image";
+let pBase=null, pSharp=null, pComp=null;
+const fx = new Map();
+let shapes=[], sel=-1, selV=-1;
+let showOutline=true, comparing=false;
+const undoStack=[];
+const V={s:1,x:0,y:0}; let viewTouched=false;
+let dpr=1, cssW=1, cssH=1;
+let downloads=null;
+
+// ---------- image ops ----------
+function padBlur(s, r){
+  const w=s.width, h=s.height;
+  if (r<0.3) return s;
+  const p=Math.ceil(r*2.5)+2;
+  const pc=mk(w+2*p,h+2*p), x=pc.getContext("2d");
+  x.drawImage(s,p,p);
+  x.drawImage(s,0,0,1,h,0,p,p,h);
+  x.drawImage(s,w-1,0,1,h,p+w,p,p,h);
+  x.drawImage(pc,0,p,w+2*p,1,0,0,w+2*p,p);
+  x.drawImage(pc,0,p+h-1,w+2*p,1,0,p+h,w+2*p,p);
+  const out=mk(w,h), o=out.getContext("2d");
+  if (hasFilter){
+    o.filter=`blur(${r}px)`; o.drawImage(pc,-p,-p); o.filter="none";
+  } else {
+    // fallback: down/up sampling
+    const f=Math.max(1,r/1.5);
+    const sm=mk((w+2*p)/f,(h+2*p)/f), sx=sm.getContext("2d");
+    sx.imageSmoothingQuality="high"; sx.drawImage(pc,0,0,sm.width,sm.height);
+    o.imageSmoothingQuality="high"; o.drawImage(sm,-p,-p,w+2*p,h+2*p);
+  }
+  return out;
+}
+function pixelate(s, b){
+  const w=s.width,h=s.height, sw=Math.ceil(w/b), sh=Math.ceil(h/b);
+  const sm2=mk(sw,sh), sx=sm2.getContext("2d");
+  sx.imageSmoothingQuality="high"; sx.drawImage(s,0,0,w/b,h/b);
+  const out=mk(w,h), o=out.getContext("2d");
+  o.imageSmoothingEnabled=false; o.drawImage(sm2,0,0,sw*b,sh*b);
+  return out;
+}
+function sharpen(s, amt, r){
+  if (amt<=0.001) return s;
+  const w=s.width,h=s.height, b=padBlur(s,r);
+  const out=mk(w,h), o=out.getContext("2d",{willReadFrequently:true});
+  o.drawImage(s,0,0);
+  const od=o.getImageData(0,0,w,h);
+  const bd=b.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h);
+  const a=od.data, bb=bd.data, n=a.length;
+  for (let i=0;i<n;i+=4){
+    for (let c=0;c<3;c++){
+      const v=a[i+c], d=v-bb[i+c];
+      if (d>2||d<-2) a[i+c]=v+amt*d;   // clamped array
+    }
+  }
+  o.putImageData(od,0,0);
+  return out;
+}
+const sharpAmt = () => 0;   // whole-image sharpening removed; sharpen by area only
+function effectKey(s){ return s.mode+":"+Math.round(s.strength*20); }
+function effect(base, s, cache){
+  const key=effectKey(s); if (cache.has(key)) return cache.get(key);
+  const L=Math.max(base.width,base.height), st=Math.round(s.strength*20)/20;
+  let c;
+  if (s.mode==="sharp") c=sharpen(base, 0.5+5.5*st, 1.4);
+  else if (s.mode==="pixel") c=pixelate(base, Math.max(3, Math.round((0.015+0.07*st)*L)));
+  else c=padBlur(base, Math.max(4,(0.015+0.09*st)*L));
+  if (cache.size>10) cache.clear();
+  cache.set(key,c); return c;
+}
+
+// ---------- geometry ----------
+function axes(s){ const c=Math.cos(s.a), n=Math.sin(s.a); return {u:[c,n], v:[-n,c]}; }
+function corners(s){
+  const {u,v}=axes(s), hw=s.w/2, hh=s.h/2;
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[s.cx+i*hw*u[0]+j*hh*v[0], s.cy+i*hw*u[1]+j*hh*v[1]]);
+}
+function ellipsePts(s){
+  const c=Math.cos(s.a), n=Math.sin(s.a), out=[];
+  for (let i=0;i<72;i++){ const t=i/72*Math.PI*2, x=Math.cos(t)*s.w/2, y=Math.sin(t)*s.h/2; out.push([s.cx+x*c-y*n, s.cy+x*n+y*c]); }
+  return out;
+}
+function pts(s){ return s.type==="poly"?s.pts:(s.type==="ellipse"?ellipsePts(s):corners(s)); }
+function tracePath(c, P, sc, ox=0, oy=0){
+  c.beginPath(); P.forEach(([x,y],i)=>{ const X=x*sc+ox, Y=y*sc+oy; i?c.lineTo(X,Y):c.moveTo(X,Y); }); c.closePath();
+}
+function inPoly(P,x,y){
+  let ins=false;
+  for (let i=0,j=P.length-1;i<P.length;j=i++){
+    const [xi,yi]=P[i],[xj,yj]=P[j];
+    if (((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins;
+  }
+  return ins;
+}
+function handles(s){
+  if (s.type==="poly") return s.pts.map((p,i)=>({kind:"vtx",i,x:p[0],y:p[1]}));
+  const {u,v}=axes(s), hw=s.w/2, hh=s.h/2, out=[];
+  for (const sx of [-1,0,1]) for (const sy of [-1,0,1]){
+    if (!sx&&!sy) continue;
+    out.push({kind:"rs",sx,sy,x:s.cx+sx*hw*u[0]+sy*hh*v[0], y:s.cy+sx*hw*u[1]+sy*hh*v[1]});
+  }
+  const off=hh+30/V.s;
+  out.push({kind:"rot",x:s.cx-off*v[0],y:s.cy-off*v[1]});
+  return out;
+}
+
+// ---------- composite ----------
+// soft-edged paste: the effect fades out across the shape's border so no outline shows
+function featherDraw(o, img, P, sc){
+  const Q=P.map(([x,y])=>[x*sc,y*sc]);
+  let minx=Infinity,miny=Infinity,maxx=-Infinity,maxy=-Infinity;
+  for (const [x,y] of Q){ minx=Math.min(minx,x); maxx=Math.max(maxx,x); miny=Math.min(miny,y); maxy=Math.max(maxy,y); }
+  const F=Math.max(2, Math.min(maxx-minx, maxy-miny)*0.2);
+  const W_=o.canvas.width, H_=o.canvas.height;
+  const x0=Math.max(0,Math.floor(minx-F*1.5)), y0=Math.max(0,Math.floor(miny-F*1.5));
+  const x1=Math.min(W_,Math.ceil(maxx+F*1.5)), y1=Math.min(H_,Math.ceil(maxy+F*1.5));
+  if (x1<=x0||y1<=y0) return;
+  const m=mk(x1-x0,y1-y0), mc=m.getContext("2d");
+  if (hasFilter) mc.filter=`blur(${F/2}px)`;
+  mc.fillStyle="#fff"; tracePath(mc,Q,1,-x0,-y0); mc.fill();
+  mc.filter="none"; mc.globalCompositeOperation="source-in";
+  mc.drawImage(img,-x0,-y0);
+  o.drawImage(m,x0,y0);
+}
+function composite(base, fxBase, cache, sc, list){
+  const out=mk(base.width,base.height), o=out.getContext("2d");
+  o.drawImage(base,0,0);
+  for (const s of (list||shapes)){
+    if (s.mode==="sharp"){ featherDraw(o, effect(fxBase,s,cache), pts(s), sc); continue; }
+    o.save(); tracePath(o, pts(s), sc); o.clip();
+    if (s.mode==="black"){ o.fillStyle="#000"; o.fillRect(0,0,out.width,out.height); }
+    else o.drawImage(effect(fxBase,s,cache),0,0);
+    o.restore();
+  }
+  return out;
+}
+let compDirty=true;
+function recomposite(){ if (!pBase) return; pComp=composite(pSharp||pBase, pBase, fx, pBase.width/W); compDirty=false; }
+
+// ---------- view ----------
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,3);
+  cssW=cv.clientWidth; cssH=cv.clientHeight;
+  cv.width=Math.round(cssW*dpr); cv.height=Math.round(cssH*dpr);
+  draw();
+}
+function fit(){
+  if (!W) return;
+  const m=16, s=Math.min((cssW-2*m)/W,(cssH-2*m)/H);
+  V.s=s; V.x=(cssW-W*s)/2; V.y=(cssH-H*s)/2; viewTouched=false; draw();
+}
+let raf=0;
+function draw(){ if (!raf) raf=requestAnimationFrame(()=>{ raf=0; paint(); }); }
+function paint(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,cv.width,cv.height);
+  if (!pBase) return;
+  if (compDirty) recomposite();
+  ctx.setTransform(dpr*V.s,0,0,dpr*V.s,dpr*V.x,dpr*V.y);
+  ctx.imageSmoothingEnabled = V.s*dpr < 2.5;
+  ctx.imageSmoothingQuality="high";
+  ctx.drawImage(comparing?pBase:pComp,0,0,W,H);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if (comparing || !showOutline) return;
+  if (sel>=0){
+    const s=shapes[sel], H_=handles(s);
+    for (const h of H_){
+      const X=h.x*V.s+V.x, Y=h.y*V.s+V.y;
+      ctx.beginPath();
+      const rad = h.kind==="rot"?6:(h.kind==="rs"&&(h.sx===0||h.sy===0)?3.5:5);
+      ctx.arc(X,Y,rad,0,Math.PI*2);
+      ctx.fillStyle = (h.kind==="rot" || (h.kind==="vtx"&&h.i===selV)) ? "#000" : "#fff";
+      ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle = ctx.fillStyle==="#000000" ? "#fff" : "#000"; ctx.stroke();
+    }
+  }
+}
+
+// ---------- undo ----------
+function snap(){ undoStack.push(JSON.stringify({shapes,sel})); if (undoStack.length>60) undoStack.shift(); }
+function undo(){
+  const t=undoStack.pop(); if (!t){ toast("אין מה לבטל"); return; }
+  const o=JSON.parse(t); shapes=o.shapes; sel=Math.min(o.sel,shapes.length-1); selV=-1; compDirty=true; syncPanel(); draw();
+}
+
+// ---------- shapes ----------
+function viewCenter(){ return [(cssW/2-V.x)/V.s, (cssH/2-V.y)/V.s]; }
+function addRect(type){
+  if (!pBase) return; snap();
+  const [cx,cy]=viewCenter(), vis=Math.min(cssW,cssH)/V.s;
+  shapes.push({type:type==="ellipse"?"ellipse":"rect",cx,cy,w:vis*0.3,h:vis*0.22,a:0,mode:lastMode,strength:lastStrength});
+  sel=shapes.length-1; selV=-1; compDirty=true; syncPanel(); draw();
+}
+function addTri(){
+  if (!pBase) return; snap();
+  const [cx,cy]=viewCenter(), r=Math.min(cssW,cssH)/V.s*0.16;
+  shapes.push({type:"poly",pts:[[cx,cy-r],[cx+r*0.95,cy+r*0.6],[cx-r*0.95,cy+r*0.6]],mode:lastMode,strength:lastStrength});
+  sel=shapes.length-1; selV=-1; compDirty=true; syncPanel(); draw();
+}
+let lastMode="blur", lastStrength=0.8;
+
+// ---------- pointer ----------
+const ptrs=new Map();
+let drag=null;
+function loc(e){ const r=cv.getBoundingClientRect(); const sx=e.clientX-r.left, sy=e.clientY-r.top; return {sx,sy,x:(sx-V.x)/V.s,y:(sy-V.y)/V.s}; }
+function hitHandle(p){
+  if (sel<0) return null;
+  const R=24/V.s; let best=null, bd=R*R;
+  for (const h of handles(shapes[sel])){ const d=(h.x-p.x)**2+(h.y-p.y)**2; if (d<=bd){ bd=d; best=h; } }
+  return best;
+}
+function hitShape(p){
+  for (let i=shapes.length-1;i>=0;i--) if (inPoly(pts(shapes[i]),p.x,p.y)) return i;
+  // small shapes: allow near-hit on selected
+  return -1;
+}
+cv.addEventListener("pointerdown", e=>{
+  if (!pBase) return;
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, loc(e));
+  if (ptrs.size===2){
+    if (drag && drag.edited){ /* keep shape edit but stop */ }
+    const [a,b]=[...ptrs.values()];
+    drag={kind:"pinch", d0:Math.hypot(a.sx-b.sx,a.sy-b.sy)||1, mx:(a.sx+b.sx)/2, my:(a.sy+b.sy)/2, s0:V.s, x0:V.x, y0:V.y};
+    draw(); return;
+  }
+  if (ptrs.size>2) return;
+  const p=ptrs.get(e.pointerId);
+  const h=hitHandle(p);
+  if (h){
+    snap();
+    if (h.kind==="vtx"){ selV=h.i; drag={kind:"vtx",i:h.i,ox:p.x-h.x,oy:p.y-h.y}; }
+    else if (h.kind==="rot") drag={kind:"rot"};
+    else drag={kind:"rs",sx:h.sx,sy:h.sy};
+    syncPanel(); draw(); return;
+  }
+  const i=hitShape(p);
+  if (i>=0){
+    snap();
+    if (i!==sel){ sel=i; selV=-1; syncPanel(); }
+    drag={kind:"move", lx:p.x, ly:p.y, moved:false};
+    draw(); return;
+  }
+  drag={kind:"pan", sx0:p.sx, sy0:p.sy, x0:V.x, y0:V.y, moved:false};
+});
+cv.addEventListener("pointermove", e=>{
+  if (!ptrs.has(e.pointerId)) return;
+  const p=loc(e); ptrs.set(e.pointerId,p);
+  if (!drag) return;
+  if (drag.kind==="pinch"){
+    if (ptrs.size<2) return;
+    const [a,b]=[...ptrs.values()];
+    const d=Math.hypot(a.sx-b.sx,a.sy-b.sy), mx=(a.sx+b.sx)/2, my=(a.sy+b.sy)/2;
+    const s=clampScale(drag.s0*d/drag.d0);
+    const ix=(drag.mx-drag.x0)/drag.s0, iy=(drag.my-drag.y0)/drag.s0;
+    V.s=s; V.x=mx-ix*s; V.y=my-iy*s; viewTouched=true; draw(); return;
+  }
+  const s=shapes[sel];
+  if (drag.kind==="pan"){
+    if (Math.hypot(p.sx-drag.sx0,p.sy-drag.sy0)>6) drag.moved=true;
+    V.x=drag.x0+p.sx-drag.sx0; V.y=drag.y0+p.sy-drag.sy0; if (drag.moved) viewTouched=true; draw(); return;
+  }
+  if (!s) return;
+  if (drag.kind==="move"){
+    const dx=p.x-drag.lx, dy=p.y-drag.ly; drag.lx=p.x; drag.ly=p.y;
+    if (s.type!=="poly"){ s.cx+=dx; s.cy+=dy; } else s.pts.forEach(q=>{ q[0]+=dx; q[1]+=dy; });
+  } else if (drag.kind==="vtx"){
+    s.pts[drag.i]=[p.x-drag.ox,p.y-drag.oy];
+  } else if (drag.kind==="rot"){
+    let a=Math.atan2(p.y-s.cy,p.x-s.cx)+Math.PI/2;
+    a=normAng(a);
+    for (const t of [-Math.PI,-Math.PI/2,0,Math.PI/2,Math.PI]) if (Math.abs(a-t)<0.05) a=t;
+    s.a=a; syncAngle();
+  } else if (drag.kind==="rs"){
+    const {u,v}=axes(s), dx=p.x-s.cx, dy=p.y-s.cy;
+    const lx=dx*u[0]+dy*u[1], ly=dx*v[0]+dy*v[1], min=8/V.s;
+    let offx=0, offy=0;
+    if (drag.sx){ const nw=Math.max(min, drag.sx*lx+s.w/2); offx=drag.sx*(nw-s.w)/2; s.w=nw; }
+    if (drag.sy){ const nh=Math.max(min, drag.sy*ly+s.h/2); offy=drag.sy*(nh-s.h)/2; s.h=nh; }
+    s.cx+=offx*u[0]+offy*v[0]; s.cy+=offx*u[1]+offy*v[1];
+  }
+  compDirty=true; draw();
+});
+function endPtr(e){
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (drag && drag.kind==="pan" && !drag.moved && ptrs.size===0){ sel=-1; selV=-1; syncPanel(); draw(); }
+  if (drag && drag.kind==="pinch" && ptrs.size===1){
+    const p=[...ptrs.values()][0]; drag={kind:"pan",sx0:p.sx,sy0:p.sy,x0:V.x,y0:V.y,moved:true}; return;
+  }
+  if (ptrs.size===0) drag=null;
+}
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", endPtr);
+cv.addEventListener("wheel", e=>{
+  e.preventDefault(); if (!pBase) return;
+  const p=loc(e), s=clampScale(V.s*Math.exp(-e.deltaY*0.0015));
+  V.x=p.sx-p.x*s; V.y=p.sy-p.y*s; V.s=s; viewTouched=true; draw();
+},{passive:false});
+function clampScale(s){ const f=Math.min(cssW/W,cssH/H); return Math.max(f*0.3, Math.min(s, 40)); }
+const normAng=a=>{ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; return a; };
+
+// ---------- panel ----------
+function syncPanel(){
+  const s=shapes[sel];
+  $("selPanel").hidden=!s;
+  if (!s) return;
+  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("on", b.dataset.mode===s.mode));
+  $("strength").value=Math.round(s.strength*100); $("strengthOut").textContent=Math.round(s.strength*100);
+  $("strengthBox").hidden = s.mode==="black";
+  $("polyBox").hidden = s.type!=="poly";
+  $("btnDelPt").disabled = !(s.type==="poly" && s.pts.length>3);
+}
+function syncAngle(){}
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{
+  const s=shapes[sel]; if (!s) return; snap(); s.mode=lastMode=b.dataset.mode; compDirty=true; syncPanel(); draw();
+}));
+let sliderSnapped=false;
+$("strength").addEventListener("input",e=>{
+  const s=shapes[sel]; if (!s) return; if (!sliderSnapped){ snap(); sliderSnapped=true; }
+  s.strength=lastStrength=e.target.value/100; $("strengthOut").textContent=e.target.value; compDirty=true; draw();
+});
+$("strength").addEventListener("change",()=>{ sliderSnapped=false; });
+$("btnDel").addEventListener("click",()=>{ if (sel<0) return; snap(); shapes.splice(sel,1); sel=-1; compDirty=true; syncPanel(); draw(); });
+$("btnDup").addEventListener("click",()=>{
+  const s=shapes[sel]; if (!s) return; snap();
+  const c=JSON.parse(JSON.stringify(s)), o=24/V.s;
+  if (c.type!=="poly"){ c.cx+=o; c.cy+=o; } else c.pts.forEach(q=>{ q[0]+=o; q[1]+=o; });
+  shapes.push(c); sel=shapes.length-1; compDirty=true; syncPanel(); draw();
+});
+$("btnAddPt").addEventListener("click",()=>{
+  const s=shapes[sel]; if (!s||s.type!=="poly") return; snap();
+  let bi=0, bl=-1; const P=s.pts;
+  for (let i=0;i<P.length;i++){ const j=(i+1)%P.length, l=(P[i][0]-P[j][0])**2+(P[i][1]-P[j][1])**2; if (l>bl){ bl=l; bi=i; } }
+  const j=(bi+1)%P.length; P.splice(bi+1,0,[(P[bi][0]+P[j][0])/2,(P[bi][1]+P[j][1])/2]); selV=bi+1;
+  compDirty=true; syncPanel(); draw();
+});
+$("btnDelPt").addEventListener("click",()=>{
+  const s=shapes[sel]; if (!s||s.type!=="poly"||s.pts.length<=3) return; snap();
+  s.pts.splice(selV>=0&&selV<s.pts.length?selV:s.pts.length-1,1); selV=-1; compDirty=true; syncPanel(); draw();
+});
+$("btnRect").addEventListener("click",()=>addRect("rect"));
+$("btnTri").addEventListener("click",addTri);
+$("btnEll").addEventListener("click",()=>addRect("ellipse"));
+$("btnUndo").addEventListener("click",undo);
+$("btnFit").addEventListener("click",fit);
+$("btnOutline").addEventListener("click",()=>{ showOutline=!showOutline; $("btnOutline").classList.toggle("on",!showOutline); draw(); });
+const cmp=$("btnCmp");
+const cmpOn=e=>{ e.preventDefault(); comparing=true; cmp.classList.add("on"); draw(); };
+const cmpOff=()=>{ if (!comparing) return; comparing=false; cmp.classList.remove("on"); draw(); };
+cmp.addEventListener("pointerdown",cmpOn); ["pointerup","pointerleave","pointercancel"].forEach(t=>cmp.addEventListener(t,cmpOff));
+cmp.addEventListener("contextmenu",e=>e.preventDefault());
+
+let sharpT=0;
+function rebuildSharp(){ if (!pBase) return; pSharp=sharpen(pBase, sharpAmt(), 1); compDirty=true; }
+
+// ---------- auto detection (NudeNet 320n, on-device) ----------
+const LABEL_BREAST=3, LABEL_GROIN=[4,14];   // FEMALE_BREAST_EXPOSED, FEMALE/MALE_GENITALIA_EXPOSED
+let sessionP=null;
+async function fetchWithProgress(url, label){
+  const resp=await fetch(url); if (!resp.ok) throw new Error(label+" HTTP "+resp.status);
+  const total=+resp.headers.get("content-length")||0;
+  if (!resp.body || !total) return await resp.arrayBuffer();
+  const rd=resp.body.getReader(), parts=[]; let got=0;
+  for(;;){ const {done,value}=await rd.read(); if (done) break; parts.push(value); got+=value.length; status(`${label} ${Math.round(got/total*100)}%`); }
+  const out=new Uint8Array(got); let o=0; for (const p of parts){ out.set(p,o); o+=p.length; }
+  return out.buffer;
+}
+function getSession(){
+  if (sessionP) return sessionP;
+  sessionP=(async()=>{
+    if (!window.ort){
+      status("טוען מנוע…");
+      await new Promise((res,rej)=>{
+        const s=document.createElement("script");
+        s.src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js";
+        s.onload=res; s.onerror=()=>rej(new Error("מנוע הזיהוי לא נטען מהרשת (ort)"));
+        document.head.appendChild(s);
+      });
+    }
+    ort.env.wasm.numThreads=1;
+    // web version serves model/320n.onnx; the Claude artifact serves the same bytes as .wasm (artifacts refuse .onnx)
+    let buf;
+    try { buf=await fetchWithProgress("model/320n.onnx","מוריד מודל"); }
+    catch(_){ buf=await fetchWithProgress("model/nudenet-320n.wasm","מוריד מודל"); }
+    const wasmUrl=new URL("ort/ort-wasm-simd-threaded.wasm", location.href).href;
+    status("טוען מנוע…");
+    // loader module: CDN first, this page's own copy if the CDN import is refused
+    const tries=[
+      "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort-wasm-simd-threaded.mjs",
+      new URL("ort/ort-wasm-simd-threaded.mjs", location.href).href
+    ];
+    let lastErr;
+    for (const mjs of tries){
+      try {
+        ort.env.wasm.wasmPaths={mjs, wasm:wasmUrl};
+        return await ort.InferenceSession.create(buf,{executionProviders:["wasm"]});
+      } catch(e){ lastErr=e; console.warn("ort load failed via",mjs,e); }
+    }
+    throw new Error("טעינת המנוע נכשלה: "+errText(lastErr));
+  })();
+  sessionP.catch(()=>{ sessionP=null; });
+  return sessionP;
+}
+async function detect(img){
+  const S=320, w=img.width, h=img.height, f=Math.max(w,h)/S;
+  const c=mk(S,S), x=c.getContext("2d",{willReadFrequently:true});
+  x.fillStyle="#000"; x.fillRect(0,0,S,S); x.imageSmoothingQuality="high";
+  x.drawImage(img,0,0,w/f,h/f);
+  const d=x.getImageData(0,0,S,S).data, n=S*S, inp=new Float32Array(3*n);
+  for (let i=0;i<n;i++){ inp[i]=d[i*4]/255; inp[n+i]=d[i*4+1]/255; inp[2*n+i]=d[i*4+2]/255; }
+  const sess=await getSession();
+  const res=await sess.run({[sess.inputNames[0]]: new ort.Tensor("float32",inp,[1,3,S,S])});
+  const out=res[sess.outputNames[0]], N=out.dims[2], C=out.dims[1]-4, o=out.data;
+  const cand=[];
+  for (let i=0;i<N;i++){
+    let best=0, bc=-1;
+    for (let k=0;k<C;k++){ const v=o[(4+k)*N+i]; if (v>best){ best=v; bc=k; } }
+    if (best<0.25) continue;
+    const cw=o[2*N+i]*f, ch=o[3*N+i]*f, cx=o[i]*f, cy=o[N+i]*f;
+    cand.push({cls:bc, score:best, x:cx-cw/2, y:cy-ch/2, w:cw, h:ch});
+  }
+  cand.sort((a,b)=>b.score-a.score);
+  const keep=[];
+  for (const b of cand){ if (keep.every(k=>iou(k,b)<0.45)) keep.push(b); }
+  return keep;
+}
+function iou(a,b){
+  const x1=Math.max(a.x,b.x), y1=Math.max(a.y,b.y), x2=Math.min(a.x+a.w,b.x+b.w), y2=Math.min(a.y+a.h,b.y+b.h);
+  const i=Math.max(0,x2-x1)*Math.max(0,y2-y1); return i/(a.w*a.h+b.w*b.h-i||1);
+}
+
+// ---------- style (learned from your corrections, kept on this phone) ----------
+const STYLE_KEY="blurStyle.v1";
+const DEFAULT_STYLE={ band:{padW:0.7,hF:0.45,ny:0.55,mode:"blur",strength:0.8}, groin:{sx:1.2,sy:1.15,oy:-0.05,mode:"blur",strength:0.8} };
+let style=(()=>{ try { const s=JSON.parse(localStorage.getItem(STYLE_KEY)); if (s&&s.band&&s.groin) return s; } catch(_){} return JSON.parse(JSON.stringify(DEFAULT_STYLE)); })();
+function saveStyle(){ try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch(_){} }
+const geoSig=s=>JSON.stringify([s.cx,s.cy,s.w,s.h,s.a,s.pts,s.mode,s.strength]);
+
+function autoShapes(dets){
+  const out=[], B=style.band, G=style.groin;
+  const br=dets.filter(d=>d.cls===LABEL_BREAST && d.score>=0.3);
+  const used=new Set();
+  const nip=b=>[b.x+b.w/2, b.y+b.h*B.ny];
+  for (let i=0;i<br.length;i++){
+    if (used.has(i)) continue; used.add(i);
+    const a=br[i]; let j=-1, bd=Infinity;
+    for (let k=0;k<br.length;k++){
+      if (used.has(k)) continue; const b=br[k];
+      const aw=(a.w+b.w)/2, ah=(a.h+b.h)/2, [ax,ay]=nip(a), [bx,by]=nip(b);
+      const dx=Math.abs(ax-bx), dy=Math.abs(ay-by);
+      if (dx<3.2*aw && dy<1.2*ah && dx+dy<bd){ bd=dx+dy; j=k; }
+    }
+    let s, ref;
+    if (j>=0){
+      used.add(j); const b=br[j];
+      const [ax,ay]=nip(a), [bx,by]=nip(b), dist=Math.hypot(bx-ax,by-ay), aw=(a.w+b.w)/2, ah=(a.h+b.h)/2;
+      let ang=Math.atan2(by-ay,bx-ax); if (ang>Math.PI/2) ang-=Math.PI; if (ang<-Math.PI/2) ang+=Math.PI;
+      ref={dist, aw, ah, cy0:(ay+by)/2 - B.ny*ah + ah*0};
+      ref.boxMidY=((a.y+a.h/2)+(b.y+b.h/2))/2;
+      s={type:"rect", cx:(ax+bx)/2, cy:(ay+by)/2, w:dist+B.padW*aw, h:B.hF*ah, a:ang};
+    } else {
+      const [ax,ay]=nip(a);
+      ref={dist:0, aw:a.w, ah:a.h, boxMidY:a.y+a.h/2};
+      s={type:"rect", cx:ax, cy:ay, w:B.padW*a.w, h:B.hF*a.h, a:0};
+    }
+    s.mode=B.mode; s.strength=B.strength; s.auto={kind:"band", ref};
+    s.auto.sig=geoSig(s); out.push(s);
+  }
+  for (const g of dets.filter(d=>LABEL_GROIN.includes(d.cls) && d.score>=0.3)){
+    const cx=g.x+g.w/2, tw=G.sx*g.w, th=G.sy*g.h, top=g.y+G.oy*g.h;
+    const s={type:"poly", pts:[[cx-tw/2,top],[cx+tw/2,top],[cx,top+th]], mode:G.mode, strength:G.strength,
+             auto:{kind:"groin", ref:{x:g.x,y:g.y,w:g.w,h:g.h}}};
+    s.auto.sig=geoSig(s); out.push(s);
+  }
+  return out;
+}
+function learnFrom(list){
+  const A=0.4; let n=0;
+  const mix=(o,k,v)=>{ if (isFinite(v)) o[k]=o[k]*(1-A)+v*A; };
+  for (const s of list){
+    if (!s.auto || geoSig(s)===s.auto.sig) continue;
+    const r=s.auto.ref;
+    if (s.auto.kind==="band" && s.type!=="poly"){
+      const B=style.band;
+      mix(B,"padW",(s.w-r.dist)/r.aw);
+      mix(B,"hF",s.h/r.ah);
+      mix(B,"ny",B.ny+(s.cy-(r.boxMidY+(B.ny-0.5)*r.ah))/r.ah);
+      B.mode=s.mode; mix(B,"strength",s.strength);
+    } else if (s.auto.kind==="groin"){
+      const G=style.groin, P=pts(s);
+      const xs=P.map(p=>p[0]), ys=P.map(p=>p[1]);
+      mix(G,"sx",(Math.max(...xs)-Math.min(...xs))/r.w);
+      mix(G,"sy",(Math.max(...ys)-Math.min(...ys))/r.h);
+      mix(G,"oy",(Math.min(...ys)-r.y)/r.h);
+      G.mode=s.mode; mix(G,"strength",s.strength);
+    }
+    s.auto.sig=geoSig(s); n++;
+  }
+  if (n) saveStyle();
+  return n;
+}
+
+// ---------- items (one or many photos) ----------
+let items=[], cur=-1;
+async function decode(f){
+  try { return await createImageBitmap(f,{imageOrientation:"from-image"}); }
+  catch(_){ return await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=URL.createObjectURL(f); }); }
+}
+function describe(list){
+  const b=list.filter(s=>s.auto&&s.auto.kind==="band").length, g=list.filter(s=>s.auto&&s.auto.kind==="groin").length;
+  if (!b&&!g) return "לא זוהה";
+  return [b?`חזה ${b}`:"", g?`מפשעה ${g}`:""].filter(Boolean).join(" · ");
+}
+const errText=e=>(e&&(e.message||String(e)))||"?";
+async function runAuto(img){
+  try {
+    status("מזהה…");
+    const dets=await Promise.race([detect(img), new Promise((_,rej)=>setTimeout(()=>rej(new Error("הזיהוי לקח יותר מ-90 שניות")),90000))]);
+    status("");
+    return autoShapes(dets);
+  }
+  catch(e){ console.warn(e); status(""); toast("זיהוי אוטומטי נכשל: "+errText(e), 7000); sessionP=null; return null; }
+}
+$("btnOpen").addEventListener("click",()=>$("fileIn").click());
+// single-photo picker stays plain: some Android app views return nothing when "multiple" is set
+$("btnMulti").addEventListener("click",()=>$("fileMulti").click());
+$("fileMulti").addEventListener("change",e=>onFiles(e));
+$("fileIn").addEventListener("change",e=>onFiles(e));
+async function onFiles(e){
+  const files=[...e.target.files]; e.target.value=""; if (!files.length) return;
+  commitCurrent();
+  items=files.map(f=>({file:f, name:f.name, shapes:[], thumb:null}));
+  if (files.length===1){ await openItem(0, true); return; }
+  // batch: thumbnails first (fast), then detection fills them in
+  showReview();
+  for (let i=0;i<items.length;i++){
+    $("revTitle").textContent=`פותח ${i+1}/${items.length}…`;
+    try { await makeThumb(items[i], await decode(items[i].file)); } catch(err){ items[i].error=true; }
+    renderGrid();
+  }
+  let failed=false;
+  for (let i=0;i<items.length && !failed;i++){
+    const it=items[i]; if (it.error) continue;
+    $("revTitle").textContent=`מזהה ${i+1}/${items.length}…`;
+    const img=await decode(it.file), a=await runAuto(img);
+    if (!a){ failed=true; break; }
+    it.shapes=a; it.detected=true; await makeThumb(it, img); renderGrid();
+  }
+  renderGrid();
+  if (failed) $("revTitle").textContent="הזיהוי נכשל, אפשר לצנזר ידנית";
+}
+async function openItem(i, runDetect){
+  busy(true,"פותח…");
+  let img=null;
+  try{
+    const it=items[i]; img=await decode(it.file);
+    setSource(img, it.name);
+    cur=i;
+    shapes=JSON.parse(JSON.stringify(it.shapes)); sel=-1; compDirty=true;
+  } catch(err){ toast("לא הצלחתי לפתוח את הקובץ: "+errText(err), 7000); }
+  busy(false); $("review").hidden=true; syncHeader(); syncPanel(); draw();
+  // the photo is on screen now; detection runs after, without blocking
+  if (runDetect && img){
+    const mine=i, a=await runAuto(img);
+    if (a && cur===mine){
+      snap(); items[mine].shapes=a; shapes=shapes.filter(s=>!s.auto).concat(a); compDirty=true; syncPanel(); draw();
+      toast(describe(a));
+    }
+  }
+}
+function commitCurrent(){
+  if (cur<0 || !items[cur]) return;
+  learnFrom(shapes);
+  items[cur].shapes=JSON.parse(JSON.stringify(shapes));
+}
+async function makeThumb(it, img){
+  const T=360, k=T/Math.max(img.width,img.height), b=mk(img.width*k,img.height*k);
+  const x=b.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(img,0,0,b.width,b.height);
+  const c=composite(b,b,new Map(),b.width/img.width,it.shapes);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.8));
+  if (it.thumb) URL.revokeObjectURL(it.thumb);
+  it.thumb=URL.createObjectURL(blob);
+}
+function showReview(){ $("review").hidden=false; renderGrid(); }
+function renderGrid(){
+  const g=$("grid"); g.textContent="";
+  $("revTitle").textContent=`${items.length} תמונות`;
+  items.forEach((it,i)=>{
+    const b=document.createElement("button"); b.className="tile";
+    if (it.thumb){ const im=document.createElement("img"); im.src=it.thumb; im.alt=it.name; b.appendChild(im); }
+    else { const s=document.createElement("span"); s.textContent=it.error?"שגיאה":"…"; b.appendChild(s); }
+    const t=document.createElement("span"); t.className="tag"; t.textContent=it.thumb?describe(it.shapes):"";
+    if (it.thumb && !it.shapes.length) t.classList.add("warn");
+    b.appendChild(t);
+    b.addEventListener("click",()=>{ if (it.thumb) openItem(i,false); });
+    g.appendChild(b);
+  });
+}
+async function backToList(){
+  commitCurrent();
+  const it=items[cur];
+  if (it){ busy(true); try { await makeThumb(it, await decode(it.file)); } catch(_){} busy(false); }
+  showReview();
+}
+function syncHeader(){ $("btnList").hidden=items.length<2; }
+$("btnList").addEventListener("click",backToList);
+$("btnRevClose").addEventListener("click",()=>{ $("review").hidden=true; });
+$("btnAuto").addEventListener("click",async ()=>{
+  if (!src) return;
+  busy(true,"מזהה…");
+  const a=await runAuto(src);
+  busy(false);
+  if (!a) return;
+  snap(); shapes=shapes.filter(s=>!s.auto).concat(a); sel=-1; compDirty=true; syncPanel(); draw();
+  toast(describe(a));
+});
+$("btnSaveAll").addEventListener("click",async ()=>{
+  commitCurrent();
+  let ok=0;
+  for (let i=0;i<items.length;i++){
+    const it=items[i]; if (it.error) continue;
+    $("revTitle").textContent=`שומר ${i+1}/${items.length}…`;
+    let blob;
+    try { blob=await renderItem(it); } catch(_){ continue; }
+    const r=await deliver(blob, it.name.replace(/\.[^.]+$/,"")+"_edit.jpg", false);
+    if (r==="declined") break;
+    if (r==="saved") ok++;
+  }
+  $("revTitle").textContent=`נשמרו ${ok} מתוך ${items.length}`;
+});
+async function renderItem(it){
+  const img=await decode(it.file), c=mk(img.width,img.height);
+  c.getContext("2d").drawImage(img,0,0);
+  const out=composite(c,c,new Map(),1,it.shapes);
+  return await new Promise(r=>out.toBlob(r,"image/jpeg",0.95));
+}
+async function deliver(blob, filename, showFallback){
+  if (downloads){
+    for (let t=0;t<6;t++){
+      try { await downloads.save({filename, data:blob}); return "saved"; }
+      catch(err){
+        const c=err&&err.code;
+        if (c==="declined") return "declined";
+        if (c==="rate_limited"){ await new Promise(r=>setTimeout(r,1500)); continue; }
+        break;
+      }
+    }
+  } else {
+    try { const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a); a.click(); a.remove(); } catch(_){}
+  }
+  if (showFallback) showResult(blob);
+  return "fallback";
+}
+function setSource(img, name){
+  W=img.width||img.naturalWidth; H=img.height||img.naturalHeight;
+  src=mk(W,H); src.getContext("2d").drawImage(img,0,0);
+  const k=Math.min(1,MAXP/Math.max(W,H));
+  pBase=mk(Math.round(W*k),Math.round(H*k));
+  const b=pBase.getContext("2d"); b.imageSmoothingQuality="high"; b.drawImage(src,0,0,pBase.width,pBase.height);
+  fx.clear(); shapes=[]; sel=-1; selV=-1; undoStack.length=0;
+  fileBase=(name||"image").replace(/\.[^.]+$/,"");
+  $("imgName").textContent=name?`${W}×${H}`:"תמונה לדוגמה";
+  rebuildSharp(); syncPanel(); fit();
+}
+
+// ---------- export ----------
+$("btnSave").addEventListener("click",async ()=>{
+  if (!src) return;
+  if (learnFrom(shapes)) toast("הסגנון שלך עודכן");
+  if (cur>=0 && items[cur]) items[cur].shapes=JSON.parse(JSON.stringify(shapes));
+  busy(true); await new Promise(r=>setTimeout(r,30));
+  let blob;
+  try{
+    const out=composite(src, src, new Map(), 1);
+    blob=await new Promise(r=>out.toBlob(r,"image/jpeg",0.95));
+  } catch(err){ busy(false); toast("התמונה גדולה מדי לזיכרון"); return; }
+  busy(false);
+  if (!blob){ toast("השמירה נכשלה"); return; }
+  const filename=fileBase+"_edit.jpg";
+  const r=await deliver(blob, filename, true);
+  if (r==="saved") toast("נשמר: "+filename);
+  else if (r==="declined") toast("השמירה בוטלה");
+});
+function showResult(blob){
+  $("resultImg").src=URL.createObjectURL(blob);
+  $("result").hidden=false;
+}
+$("btnCloseResult").addEventListener("click",()=>{ $("result").hidden=true; });
+
+// ---------- ui helpers ----------
+let toastT=0;
+function toast(m,ms){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms||2200); }
+function status(m){ const s=$("status"); s.textContent=m; s.hidden=!m; if (!$("review").hidden && m) $("revTitle").textContent=m; }
+function busy(b,msg){ $("busy").textContent=msg||"מעבד…"; $("busy").hidden=!b; }
+
+// ---------- sample ----------
+function sample(){
+  const w=1600,h=1100,c=mk(w,h),x=c.getContext("2d");
+  let g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,"#8fb6d9"); g.addColorStop(0.55,"#e7c79a"); g.addColorStop(1,"#b77b52");
+  x.fillStyle=g; x.fillRect(0,0,w,h);
+  x.fillStyle="#fff3cf"; x.beginPath(); x.arc(1240,260,90,0,7); x.fill();
+  x.fillStyle="#7a5a43"; x.beginPath(); x.moveTo(0,760); x.quadraticCurveTo(400,560,820,740); x.quadraticCurveTo(1200,880,1600,650); x.lineTo(1600,1100); x.lineTo(0,1100); x.fill();
+  x.fillStyle="#3c2d25"; x.fillRect(560,420,180,330); x.fillStyle="#d9a77f"; x.beginPath(); x.arc(650,370,70,0,7); x.fill();
+  x.fillStyle="#26303a"; x.font="600 64px Rubik, Arial"; x.textAlign="center"; x.fillText("SAMPLE · דוגמה",800,1000);
+  for (let i=0;i<500;i++){ x.fillStyle=`rgba(0,0,0,${Math.random()*0.15})`; x.fillRect(Math.random()*w,Math.random()*h,2,2); }
+  return c;
+}
+new ResizeObserver(()=>{ resize(); if (!viewTouched) fit(); }).observe(cv);
+setSource(sample(), "");
+shapes.push({type:"rect",cx:650,cy:470,w:240,h:200,a:-0.26,mode:"blur",strength:0.8});
+sel=0; compDirty=true; syncPanel(); resize(); fit();
+
+// ---------- downloads capability ----------
+(async()=>{ try { if (window.claude && window.claude.use) downloads=await window.claude.use("downloads"); } catch(_){ downloads=null; } })();
+// offline cache on the web version (installable app)
+if ("serviceWorker" in navigator && /github\.io$|^localhost$|^127\./.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body></html>
